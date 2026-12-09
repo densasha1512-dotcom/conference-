@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DropHub — Платформа обміну файлами та релізами</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f19;
+      color: #e2e8f0;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Навігаційна панель -->
+  <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-white">Drop<span class="text-indigo-400">Hub</span></span>
+          <span class="hidden sm:inline-block ml-2 text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Каталог файлів</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button onclick="openUploadModal()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition shadow-lg shadow-indigo-600/20 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Завантажити файл</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основний контент -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+
+    <!-- Панель пошуку та фільтрів -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div class="relative flex-1">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+        </svg>
+        <input id="searchInput" type="text" placeholder="Пошук за назвою, файлом, автором або описом..."
+          class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 outline-none transition" />
+      </div>
+
+      <div class="flex flex-wrap sm:flex-nowrap gap-3">
+        <select id="categoryFilter" class="bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none cursor-pointer">
+          <option value="all">Усі категорії</option>
+          <option value="Архіви">Архіви (.7z / .zip)</option>
+          <option value="Програми">Програми та утиліти</option>
+          <option value="Моди та ігри">Моди та ігри</option>
+          <option value="Документи">Документи та інструкції</option>
+          <option value="Інше">Інше</option>
+        </select>
+
+        <select id="sortSelect" class="bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none cursor-pointer">
+          <option value="newest">Спочатку нові</option>
+          <option value="downloads">За встановленнями</option>
+          <option value="size">За розміром</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Статистика каталогу -->
+    <div class="flex items-center justify-between mb-4 text-xs text-slate-400">
+      <div id="statsSummary">Завантаження каталогу...</div>
+      <button onclick="resetDemoData()" class="text-slate-500 hover:text-slate-300 underline cursor-pointer">Відновити демо-файли</button>
+    </div>
+
+    <!-- Сітка файлів -->
+    <div id="filesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+    <!-- Порожній стан -->
+    <div id="emptyState" class="hidden text-center py-16 bg-slate-900/50 border border-slate-800/80 rounded-2xl">
+      <div class="w-12 h-12 rounded-full bg-slate-800 mx-auto flex items-center justify-center mb-3 text-slate-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+        </svg>
+      </div>
+      <h3 class="text-base font-semibold text-white mb-1">Файлів не знайдено</h3>
+      <p class="text-sm text-slate-400 mb-4">Спробуйте змінити фільтри або завантажте перший файл.</p>
+      <button onclick="openUploadModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition cursor-pointer">
+        Завантажити файл
+      </button>
+    </div>
+  </main>
+
+  <!-- Модальне вікно завантаження файлу -->
+  <div id="uploadModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-white">Публікація нового файлу</h2>
+        <button onclick="closeUploadModal()" class="text-slate-400 hover:text-white cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="uploadForm" class="p-6 space-y-4">
+        <!-- Dropzone -->
+        <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 rounded-xl p-6 text-center transition cursor-pointer">
+          <input id="fileInput" type="file" class="hidden" required />
+          <svg class="w-8 h-8 text-indigo-400 mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <p id="selectedFileName" class="text-sm font-medium text-slate-200">Натисніть або перетягніть файл сюди</p>
+          <p id="selectedFileMeta" class="text-xs text-slate-500 mt-1">Підтримуються .7z, .zip, .exe, .apk, .bat, .txt та будь-які інші формати</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Назва релізу *</label>
+            <input id="titleInput" type="text" required placeholder="Напр. Warship Mod Pack"
+              class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Версія</label>
+            <input id="versionInput" type="text" value="v1.0.0" placeholder="v1.0.0"
+              class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white mono outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Категорія</label>
+            <select id="categoryInput" class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white outline-none">
+              <option value="Архіви">Архіви (.7z / .zip)</option>
+              <option value="Програми">Програми та утиліти</option>
+              <option value="Моди та ігри">Моди та ігри</option>
+              <option value="Документи">Документи та інструкції</option>
+              <option value="Інше">Інше</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Автор</label>
+            <input id="authorInput" type="text" value="Admin" placeholder="Ваш нікнейм"
+              class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Опис та інструкція зі встановлення</label>
+          <textarea id="descInput" rows="3" placeholder="Коротко опишіть, що всередині та як встановити..."
+            class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-sm text-white outline-none resize-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" onclick="closeUploadModal()" class="px-4 py-2 rounded-lg text-sm text-slate-400 hover:text-white cursor-pointer">Скасувати</button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-5 py-2 rounded-lg transition cursor-pointer">
+            Опублікувати файл
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальне вікно деталей файлу -->
+  <div id="detailsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="detailBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">Архіви</span>
+          <span id="detailVersion" class="text-xs mono text-slate-400">v1.0</span>
+        </div>
+        <button onclick="closeDetailsModal()" class="text-slate-400 hover:text-white cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <h3 id="detailTitle" class="text-xl font-bold text-white mb-1"></h3>
+          <p id="detailFileName" class="text-xs mono text-slate-400"></p>
+        </div>
+
+        <p id="detailDesc" class="text-sm text-slate-300 leading-relaxed bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 whitespace-pre-line"></p>
+
+        <div class="grid grid-cols-3 gap-2 text-center bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div>
+            <div class="text-xs text-slate-500">Розмір</div>
+            <div id="detailSize" class="text-sm font-semibold text-white mono mt-0.5"></div>
+          </div>
+          <div class="border-x border-slate-800">
+            <div class="text-xs text-slate-500">Встановлень</div>
+            <div id="detailDownloads" class="text-sm font-semibold text-emerald-400 mono mt-0.5"></div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-500">Автор</div>
+            <div id="detailAuthor" class="text-sm font-semibold text-white mt-0.5 truncate px-1"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-2">
+          <button id="detailDeleteBtn" class="text-xs text-rose-400 hover:text-rose-300 px-3 py-2 rounded-lg hover:bg-rose-500/10 transition cursor-pointer">
+            Видалити файл
+          </button>
+          <button id="detailDownloadBtn" class="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition shadow-lg shadow-emerald-600/20 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Завантажити / Встановити</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Сповіщення Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-slate-800 border border-slate-700 text-white text-sm px-4 py-3 rounded-xl shadow-xl">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastText">Готово</span>
+  </div>
+
+  <script>
+    const DB_NAME = 'DropHubDB';
+    const STORE_NAME = 'files';
+    let db = null;
+    let allFiles = [];
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function getAllRecords() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function saveRecord(record) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.put(record);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function deleteRecord(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function seedDemoFiles() {
+      const demos = [
+        {
+          id: 'demo-warship',
+          title: 'Warship Mod & Config Pack',
+          version: 'v1.2.0',
+          category: 'Моди та ігри',
+          author: 'CommanderUA',
+          description: 'Готова збірка конфігурацій та ресурсів у форматі 7z.\n\nІнструкція:\n1. Завантажте архів.\n2. Розпакуйте вміст у кореневу папку клієнта.\n3. Перезапустіть програму.',
+          fileName: 'Warship_Mod_v1.2.7z',
+          mimeType: 'application/x-7z-compressed',
+          size: 4096,
+          downloads: 142,
+          createdAt: Date.now() - 3600 * 1000 * 5,
+          blob: new Blob(['7z\xBC\xAF\x27\x1C\x00\x04Demo Warship Archive Content'], { type: 'application/x-7z-compressed' })
+        },
+        {
+          id: 'demo-helper',
+          title: 'Auto-Installer Helper Script',
+          version: 'v2.0.4',
+          category: 'Програми',
+          author: 'DevTools',
+          description: 'Скрипт для автоматичного розгортання пакунків та перевірки цілісності файлів у системі Windows.',
+          fileName: 'Setup_Helper.bat',
+          mimeType: 'text/plain',
+          size: 512,
+          downloads: 89,
+          createdAt: Date.now() - 3600 * 1000 * 24,
+          blob: new Blob(['@echo off\necho Vstanovlennya pakunku zaversheno uspishno!\npause\n'], { type: 'text/plain' })
+        },
+        {
+          id: 'demo-guide',
+          title: 'Посібник користувача та FAQ',
+          version: 'v1.0',
+          category: 'Документи',
+          author: 'Admin',
+          description: 'Детальна інструкція з перевірки контрольних сум та безпечного встановлення завантажених файлів.',
+          fileName: 'Readme_Guide.txt',
+          mimeType: 'text/plain',
+          size: 740,
+          downloads: 215,
+          createdAt: Date.now() - 3600 * 1000 * 48,
+          blob: new Blob(['Інструкція зі встановлення файлів із каталогу DropHub:\n1. Натисніть кнопку "Завантажити / Встановити".\n2. Відкрийте завантажений файл або розпакуйте архів за допомогою 7-Zip.'], { type: 'text/plain;charset=utf-8' })
+        }
+      ];
+
+      for (const item of demos) {
+        await saveRecord(item);
+      }
+    }
+
+    async function resetDemoData() {
+      await seedDemoFiles();
+      await refreshCatalog();
+      showToast('Демонстраційні файли відновлено');
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 Б';
+      const k = 1024;
+      const sizes = ['Б', 'КБ', 'МБ', 'ГБ'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function formatDate(ts) {
+      return new Date(ts).toLocaleDateString('uk-UA', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = text;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3000);
+    }
+
+    async function refreshCatalog() {
+      allFiles = await getAllRecords();
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const category = document.getElementById('categoryFilter').value;
+      const sort = document.getElementById('sortSelect').value;
+
+      let filtered = allFiles.filter(f => {
+        const matchCat = category === 'all' || f.category === category;
+        const matchQuery = !query ||
+          f.title.toLowerCase().includes(query) ||
+          f.fileName.toLowerCase().includes(query) ||
+          f.author.toLowerCase().includes(query) ||
+          (f.description && f.description.toLowerCase().includes(query));
+        return matchCat && matchQuery;
+      });
+
+      filtered.sort((a, b) => {
+        if (sort === 'downloads') return b.downloads - a.downloads;
+        if (sort === 'size') return b.size - a.size;
+        return b.createdAt - a.createdAt;
+      });
+
+      const totalDownloads = allFiles.reduce((acc, f) => acc + (f.downloads || 0), 0);
+      document.getElementById('statsSummary').textContent =
+        `Показано ${filtered.length} із ${allFiles.length} файлів • Загалом встановлень: ${totalDownloads}`;
+
+      const grid = document.getElementById('filesGrid');
+      const empty = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = filtered.map(file => {
+        const ext = file.fileName.includes('.') ? file.fileName.split('.').pop().toUpperCase() : 'FILE';
+        return `
+          <div class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between transition group">
+            <div>
+              <div class="flex items-start justify-between gap-3 mb-3">
+                <span class="text-xs font-medium px-2.5 py-1 rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                  ${escapeHtml(file.category)}
+                </span>
+                <span class="text-xs mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                  .${escapeHtml(ext)}
+                </span>
+              </div>
+
+              <h3 onclick="openDetailsModal('${file.id}')" class="text-base font-bold text-white group-hover:text-indigo-400 transition cursor-pointer line-clamp-1 mb-1">
+                ${escapeHtml(file.title)}
+              </h3>
+
+              <div class="flex items-center gap-2 text-xs text-slate-400 mono mb-3">
+                <span class="truncate max-w-[180px]" title="${escapeHtml(file.fileName)}">${escapeHtml(file.fileName)}</span>
+                <span>•</span>
+                <span>${escapeHtml(file.version || 'v1.0')}</span>
+              </div>
+
+              <p class="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed">
+                ${escapeHtml(file.description || 'Опис відсутній.')}
+              </p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800/80">
+              <div class="flex items-center justify-between text-xs text-slate-500 mb-3">
+                <span>${formatBytes(file.size)} • ${escapeHtml(file.author)}</span>
+                <span class="text-emerald-400 font-medium">${file.downloads} встан.</span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button onclick="downloadFile('${file.id}')" class="flex-1 inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Встановити</span>
+                </button>
+                <button onclick="openDetailsModal('${file.id}')" title="Детальніше" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function downloadFile(id) {
+      const file = allFiles.find(f => f.id === id);
+      if (!file || !file.blob) return;
+
+      const url = URL.createObjectURL(file.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      file.downloads = (file.downloads || 0) + 1;
+      await saveRecord(file);
+      await refreshCatalog();
+
+      const detailDownloadsEl = document.getElementById('detailDownloads');
+      if (detailDownloadsEl && !document.getElementById('detailsModal').classList.contains('hidden')) {
+        detailDownloadsEl.textContent = file.downloads;
+      }
+
+      showToast(`Завантаження "${file.fileName}" розпочато`);
+    }
+
+    // Управління модальним вікном завантаження
+    const uploadModal = document.getElementById('uploadModal');
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+
+    function openUploadModal() {
+      uploadModal.classList.remove('hidden');
+      uploadModal.classList.add('flex');
+    }
+
+    function closeUploadModal() {
+      uploadModal.classList.add('hidden');
+      uploadModal.classList.remove('flex');
+      document.getElementById('uploadForm').reset();
+      document.getElementById('selectedFileName').textContent = 'Натисніть або перетягніть файл сюди';
+      document.getElementById('selectedFileMeta').textContent = 'Підтримуються .7z, .zip, .exe, .apk, .bat, .txt та будь-які інші формати';
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-indigo-500', 'bg-indigo-500/5');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        handleFileSelected(e.dataTransfer.files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) {
+        handleFileSelected(e.target.files[0]);
+      }
+    });
+
+    function handleFileSelected(file) {
+      document.getElementById('selectedFileName').textContent = file.name;
+      document.getElementById('selectedFileMeta').textContent = `Розмір: ${formatBytes(file.size)}`;
+      const titleInput = document.getElementById('titleInput');
+      if (!titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.[^/.]+$/, '');
+      }
+    }
+
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) {
+        showToast('Оберіть файл для публікації');
+        return;
+      }
+
+      const record = {
+        id: 'file-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        title: document.getElementById('titleInput').value.trim(),
+        version: document.getElementById('versionInput').value.trim() || 'v1.0',
+        category: document.getElementById('categoryInput').value,
+        author: document.getElementById('authorInput').value.trim() || 'Користувач',
+        description: document.getElementById('descInput').value.trim(),
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        downloads: 0,
+        createdAt: Date.now(),
+        blob: file
+      };
+
+      await saveRecord(record);
+      closeUploadModal();
+      await refreshCatalog();
+      showToast(`Файл "${record.title}" успішно опубліковано!`);
+    });
+
+    // Модальне вікно деталей
+    const detailsModal = document.getElementById('detailsModal');
+
+    function openDetailsModal(id) {
+      const file = allFiles.find(f => f.id === id);
+      if (!file) return;
+
+      document.getElementById('detailBadge').textContent = file.category;
+      document.getElementById('detailVersion').textContent = `${file.version} • ${formatDate(file.createdAt)}`;
+      document.getElementById('detailTitle').textContent = file.title;
+      document.getElementById('detailFileName').textContent = `Файл: ${file.fileName}`;
+      document.getElementById('detailDesc').textContent = file.description || 'Опис для цього файлу не додано.';
+      document.getElementById('detailSize').textContent = formatBytes(file.size);
+      document.getElementById('detailDownloads').textContent = file.downloads;
+      document.getElementById('detailAuthor').textContent = file.author;
+
+      document.getElementById('detailDownloadBtn').onclick = () => downloadFile(file.id);
+      document.getElementById('detailDeleteBtn').onclick = async () => {
+        await deleteRecord(file.id);
+        closeDetailsModal();
+        await refreshCatalog();
+        showToast('Файл видалено з каталогу');
+      };
+
+      detailsModal.classList.remove('hidden');
+      detailsModal.classList.add('flex');
+    }
+
+    function closeDetailsModal() {
+      detailsModal.classList.add('hidden');
+      detailsModal.classList.remove('flex');
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderCatalog);
+    document.getElementById('categoryFilter').addEventListener('change', renderCatalog);
+    document.getElementById('sortSelect').addEventListener('change', renderCatalog);
+
+    // Ініціалізація
+    (async () => {
+      await openDB();
+      const existing = await getAllRecords();
+      if (existing.length === 0) {
+        await seedDemoFiles();
+      }
+      await refreshCatalog();
+    })();
+  </script>
+</body>
+</html>
